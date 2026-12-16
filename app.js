@@ -503,6 +503,61 @@
     renderCurrentView();
   }
 
+  let configRefs = null;
+
+  function syncConfigView() {
+    if (!configRefs) return;
+    const cfg = state.config;
+    const matchingItems = filterCatalogItems(cfg);
+    const matchingCount = Math.min(matchingItems.length, cfg.cardCount);
+    const hasFilters =
+      cfg.selectedTags.length > 0 ||
+      cfg.selectedFrequencies.length > 0 ||
+      cfg.hardWordsOnly;
+
+    configRefs.modeBtns.forEach(({ value, btn }) => {
+      btn.classList.toggle("active", cfg.studyMode === value);
+    });
+
+    configRefs.dirCards.forEach(({ value, card, checkIcon }) => {
+      const selected = cfg.direction === value;
+      card.classList.toggle("selected", selected);
+      checkIcon.classList.toggle("hidden", !selected);
+    });
+
+    configRefs.countBtns.forEach(({ count, btn, checkIcon }) => {
+      const selected = cfg.cardCount === count;
+      btn.classList.toggle("selected", selected);
+      checkIcon.classList.toggle("hidden", !selected);
+    });
+
+    configRefs.shuffleInput.checked = Boolean(cfg.shuffleOrder);
+    configRefs.hardInput.checked = Boolean(cfg.hardWordsOnly);
+    configRefs.typingInput.checked = Boolean(cfg.typingPractice);
+
+    configRefs.clearBtn.classList.toggle("hidden", !hasFilters);
+
+    configRefs.freqBtns.forEach(({ tier, btn }) => {
+      btn.classList.toggle("selected", cfg.selectedFrequencies.includes(tier));
+    });
+
+    configRefs.tagBtns.forEach(({ tag, btn }) => {
+      btn.classList.toggle("selected-secondary", cfg.selectedTags.includes(tag));
+    });
+
+    configRefs.ctaCountLabel.textContent = `${matchingItems.length} en el filtro · sesión de ${matchingCount}`;
+    const btnText =
+      matchingCount > 0 ? `Iniciar sesión (${matchingCount} tarjetas)` : "Sin tarjetas disponibles";
+
+    configRefs.desktopWarning.classList.toggle("hidden", matchingCount > 0);
+    configRefs.desktopBtn.disabled = matchingCount === 0;
+    configRefs.desktopBtnText.textContent = btnText;
+
+    configRefs.mobileWarning.classList.toggle("hidden", matchingCount > 0);
+    configRefs.mobileBtn.disabled = matchingCount === 0;
+    configRefs.mobileBtnText.textContent = btnText;
+  }
+
   function updateConfig(patchOrFn) {
     const next =
       typeof patchOrFn === "function"
@@ -510,7 +565,11 @@
         : { ...state.config, ...patchOrFn };
     state.config = next;
     saveJSON(STORAGE_KEYS.config, next);
-    renderConfigView();
+    if (configRefs && views.session_config.contains(configRefs.scrollEl)) {
+      syncConfigView();
+    } else {
+      renderConfigView();
+    }
   }
 
   function toggleManualHard(wordId) {
@@ -765,22 +824,38 @@
 
   function renderConfigView() {
     const root = views.session_config;
+    const prevScrollEl = root.querySelector(".view-scroll");
+    const savedScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
     root.textContent = "";
 
     const stats = computeStats();
     const cfg = state.config;
     const totalCount = VOCAB.length;
     const hardCount = VOCAB.filter((c) => DifficultyCalculator.isWordDifficult(getProgress(c.id))).length;
-    const matchingItems = filterCatalogItems(cfg);
-    const matchingCount = Math.min(matchingItems.length, cfg.cardCount);
     const countOptions = Array.from(new Set([5, 10, 20, totalCount]));
-    const hasFilters =
-      cfg.selectedTags.length > 0 ||
-      cfg.selectedFrequencies.length > 0 ||
-      cfg.hardWordsOnly;
 
     const scroll = el("div", "view-scroll");
     const container = el("div", "container-wide");
+
+    const refs = {
+      scrollEl: scroll,
+      modeBtns: [],
+      dirCards: [],
+      countBtns: [],
+      shuffleInput: null,
+      hardInput: null,
+      typingInput: null,
+      clearBtn: null,
+      freqBtns: [],
+      tagBtns: [],
+      ctaCountLabel: null,
+      desktopWarning: null,
+      desktopBtn: null,
+      desktopBtnText: null,
+      mobileWarning: null,
+      mobileBtn: null,
+      mobileBtnText: null,
+    };
 
     /* Hero */
     const hero = el("header", "hero-card");
@@ -848,29 +923,30 @@
     segGroup.setAttribute("role", "group");
     segGroup.setAttribute("aria-label", "Modo de selección de tarjetas");
     STUDY_MODE_OPTIONS.forEach((opt) => {
-      const active = cfg.studyMode === opt.value;
-      const btn = el("button", active ? "segmented-btn active" : "segmented-btn");
+      const btn = el("button", "segmented-btn");
       btn.type = "button";
       if (opt.value === "smart_srs") btn.appendChild(icon("sparkles", "icon-xs"));
       btn.appendChild(document.createTextNode(opt.label));
       btn.addEventListener("click", () => updateConfig({ studyMode: opt.value }));
       segGroup.appendChild(btn);
+      refs.modeBtns.push({ value: opt.value, btn });
     });
     dirHeader.appendChild(segGroup);
     dirPanel.appendChild(dirHeader);
 
     const dirGrid = el("div", "direction-grid");
     DIRECTION_OPTIONS.forEach((opt) => {
-      const selected = cfg.direction === opt.value;
-      const btn = el("button", selected ? "direction-card selected" : "direction-card");
+      const btn = el("button", "direction-card");
       btn.type = "button";
       const top = el("div", "direction-top");
       top.appendChild(el("span", null, opt.label));
-      if (selected) top.appendChild(icon("check", "icon-sm primary-tint"));
+      const checkIcon = icon("check", "icon-sm primary-tint hidden");
+      top.appendChild(checkIcon);
       btn.appendChild(top);
       btn.appendChild(el("span", "direction-desc", opt.desc));
       btn.addEventListener("click", () => updateConfig({ direction: opt.value }));
       dirGrid.appendChild(btn);
+      refs.dirCards.push({ value: opt.value, card: btn, checkIcon });
     });
     dirPanel.appendChild(dirGrid);
     leftCol.appendChild(dirPanel);
@@ -883,75 +959,77 @@
 
     const countWrap = el("div", "chips-wrap");
     countOptions.forEach((count) => {
-      const isSelected = cfg.cardCount === count;
       const label = count === totalCount ? `Todas (${count})` : `${count} tarjetas`;
-      const btn = el("button", isSelected ? "filter-chip selected" : "filter-chip");
+      const btn = el("button", "filter-chip");
       btn.type = "button";
-      if (isSelected) btn.appendChild(icon("check", "icon-sm"));
+      const checkIcon = icon("check", "icon-sm hidden");
+      btn.appendChild(checkIcon);
       btn.appendChild(document.createTextNode(label));
       btn.addEventListener("click", () => updateConfig({ cardCount: count }));
       countWrap.appendChild(btn);
+      refs.countBtns.push({ count, btn, checkIcon });
     });
     sizePanel.appendChild(countWrap);
 
     const toggles = el("div", "toggles-list");
-    toggles.appendChild(
-      buildSwitchRow({
-        id: "shuffle-switch",
-        iconName: "shuffle",
-        iconTintClass: "primary-tint",
-        title: "Orden aleatorio",
-        sub: "Mezcla las tarjetas al iniciar cada sesión",
-        checked: cfg.shuffleOrder,
-        onChange: (checked) => updateConfig({ shuffleOrder: checked }),
-      })
-    );
-    toggles.appendChild(
-      buildSwitchRow({
-        id: "hard-only-switch",
-        iconName: "alertTriangle",
-        iconTintClass: "tertiary-tint",
-        title: "Repaso de palabras difíciles",
-        sub:
-          hardCount > 0
-            ? `${hardCount} palabras con fallos, >7s o marcadas`
-            : "Aún no hay palabras difíciles registradas",
-        checked: cfg.hardWordsOnly,
-        onChange: (checked) => updateConfig({ hardWordsOnly: checked }),
-      })
-    );
-    toggles.appendChild(
-      buildSwitchRow({
-        id: "typing-switch",
-        iconName: "keyboard",
-        iconTintClass: "secondary-tint",
-        title: "Modo escritura (comprobación rápida)",
-        sub: "Escribe tu respuesta antes de voltear la tarjeta",
-        checked: cfg.typingPractice,
-        onChange: (checked) => updateConfig({ typingPractice: checked }),
-      })
-    );
+    const shuffleRow = buildSwitchRow({
+      id: "shuffle-switch",
+      iconName: "shuffle",
+      iconTintClass: "primary-tint",
+      title: "Orden aleatorio",
+      sub: "Mezcla las tarjetas al iniciar cada sesión",
+      checked: cfg.shuffleOrder,
+      onChange: (checked) => updateConfig({ shuffleOrder: checked }),
+    });
+    refs.shuffleInput = shuffleRow.querySelector("input");
+
+    const hardRow = buildSwitchRow({
+      id: "hard-only-switch",
+      iconName: "alertTriangle",
+      iconTintClass: "tertiary-tint",
+      title: "Repaso de palabras difíciles",
+      sub:
+        hardCount > 0
+          ? `${hardCount} palabras con fallos, >7s o marcadas`
+          : "Aún no hay palabras difíciles registradas",
+      checked: cfg.hardWordsOnly,
+      onChange: (checked) => updateConfig({ hardWordsOnly: checked }),
+    });
+    refs.hardInput = hardRow.querySelector("input");
+
+    const typingRow = buildSwitchRow({
+      id: "typing-switch",
+      iconName: "keyboard",
+      iconTintClass: "secondary-tint",
+      title: "Modo escritura (comprobación rápida)",
+      sub: "Escribe tu respuesta antes de voltear la tarjeta",
+      checked: cfg.typingPractice,
+      onChange: (checked) => updateConfig({ typingPractice: checked }),
+    });
+    refs.typingInput = typingRow.querySelector("input");
+
+    toggles.append(shuffleRow, hardRow, typingRow);
     sizePanel.appendChild(toggles);
     leftCol.appendChild(sizePanel);
 
     /* Filtros del léxico */
     const filterPanel = el("section", "card-panel");
     const filterHeader = el("div", "panel-header-row");
+    filterHeader.style.minHeight = "36px";
     filterHeader.appendChild(el("h2", "panel-title", "Filtros del léxico"));
-    if (hasFilters) {
-      const clearBtn = el("button", "text-action-btn");
-      clearBtn.type = "button";
-      clearBtn.appendChild(icon("filterX", "icon-xs"));
-      clearBtn.appendChild(document.createTextNode("Limpiar filtros"));
-      clearBtn.addEventListener("click", () =>
-        updateConfig({
-          selectedTags: [],
-          selectedFrequencies: [],
-          hardWordsOnly: false,
-        })
-      );
-      filterHeader.appendChild(clearBtn);
-    }
+    const clearBtn = el("button", "text-action-btn hidden");
+    clearBtn.type = "button";
+    clearBtn.appendChild(icon("filterX", "icon-xs"));
+    clearBtn.appendChild(document.createTextNode("Limpiar filtros"));
+    clearBtn.addEventListener("click", () =>
+      updateConfig({
+        selectedTags: [],
+        selectedFrequencies: [],
+        hardWordsOnly: false,
+      })
+    );
+    filterHeader.appendChild(clearBtn);
+    refs.clearBtn = clearBtn;
     filterPanel.appendChild(filterHeader);
 
     const freqBlock = el("div", "filter-block");
@@ -959,12 +1037,7 @@
     const freqWrap = el("div", "chips-wrap");
     FREQUENCY_ORDER.forEach((tier) => {
       const countInTier = VOCAB.filter((c) => c.frequency === tier).length;
-      const selected = cfg.selectedFrequencies.includes(tier);
-      const btn = el(
-        "button",
-        selected ? "filter-chip filter-chip-sm selected" : "filter-chip filter-chip-sm",
-        `${FREQUENCY_LABELS[tier]} (${countInTier})`
-      );
+      const btn = el("button", "filter-chip filter-chip-sm", `${FREQUENCY_LABELS[tier]} (${countInTier})`);
       btn.type = "button";
       btn.addEventListener("click", () => {
         updateConfig((prev) => {
@@ -978,6 +1051,7 @@
         });
       });
       freqWrap.appendChild(btn);
+      refs.freqBtns.push({ tier, btn });
     });
     freqBlock.appendChild(freqWrap);
     filterPanel.appendChild(freqBlock);
@@ -986,14 +1060,7 @@
     tagBlock.appendChild(el("div", "filter-section-label", "Temática"));
     const tagWrap = el("div", "chips-wrap chips-wrap-tight");
     AVAILABLE_TAGS.forEach((tag) => {
-      const selected = cfg.selectedTags.includes(tag);
-      const btn = el(
-        "button",
-        selected
-          ? "filter-chip filter-chip-sm selected-secondary"
-          : "filter-chip filter-chip-sm",
-        capitalize(tag)
-      );
+      const btn = el("button", "filter-chip filter-chip-sm", capitalize(tag));
       btn.type = "button";
       btn.addEventListener("click", () => {
         updateConfig((prev) => {
@@ -1007,6 +1074,7 @@
         });
       });
       tagWrap.appendChild(btn);
+      refs.tagBtns.push({ tag, btn });
     });
     tagBlock.appendChild(tagWrap);
     filterPanel.appendChild(tagBlock);
@@ -1016,37 +1084,24 @@
     const desktopCta = el("section", "card-panel card-panel-elevated desktop-cta-card");
     const ctaMeta = el("div", "cta-meta-row");
     ctaMeta.appendChild(el("span", null, "Tarjetas disponibles"));
-    ctaMeta.appendChild(
-      el(
-        "span",
-        "font-mono-tabular",
-        `${matchingItems.length} en el filtro · sesión de ${matchingCount}`
-      )
-    );
+    refs.ctaCountLabel = el("span", "font-mono-tabular", "");
+    ctaMeta.appendChild(refs.ctaCountLabel);
     desktopCta.appendChild(ctaMeta);
 
-    if (matchingCount === 0) {
-      desktopCta.appendChild(
-        el(
-          "div",
-          "cta-warning",
-          "No hay tarjetas con esos filtros. Ajusta o limpia los filtros para empezar."
-        )
-      );
-    }
+    refs.desktopWarning = el(
+      "div",
+      "cta-warning hidden",
+      "No hay tarjetas con esos filtros. Ajusta o limpia los filtros para empezar."
+    );
+    desktopCta.appendChild(refs.desktopWarning);
 
     const startDesktopBtn = el("button", "btn-primary-lg");
     startDesktopBtn.type = "button";
-    startDesktopBtn.disabled = matchingCount === 0;
     startDesktopBtn.appendChild(icon("play", "icon-fill"));
-    startDesktopBtn.appendChild(
-      el(
-        "span",
-        null,
-        matchingCount > 0 ? `Iniciar sesión (${matchingCount} tarjetas)` : "Sin tarjetas disponibles"
-      )
-    );
+    refs.desktopBtnText = el("span", null, "");
+    startDesktopBtn.appendChild(refs.desktopBtnText);
     startDesktopBtn.addEventListener("click", startConfiguredSession);
+    refs.desktopBtn = startDesktopBtn;
     desktopCta.appendChild(startDesktopBtn);
     rightCol.appendChild(desktopCta);
 
@@ -1057,29 +1112,28 @@
 
     /* Mobile Sticky CTA */
     const mobileCta = el("div", "mobile-sticky-cta");
-    if (matchingCount === 0) {
-      mobileCta.appendChild(
-        el(
-          "div",
-          "cta-warning",
-          "No hay tarjetas con esos filtros. Ajusta o limpia los filtros para empezar."
-        )
-      );
-    }
+    refs.mobileWarning = el(
+      "div",
+      "cta-warning hidden",
+      "No hay tarjetas con esos filtros. Ajusta o limpia los filtros para empezar."
+    );
+    mobileCta.appendChild(refs.mobileWarning);
+
     const startMobileBtn = el("button", "btn-primary-lg");
     startMobileBtn.type = "button";
-    startMobileBtn.disabled = matchingCount === 0;
     startMobileBtn.appendChild(icon("play", "icon-fill"));
-    startMobileBtn.appendChild(
-      el(
-        "span",
-        null,
-        matchingCount > 0 ? `Iniciar sesión (${matchingCount} tarjetas)` : "Sin tarjetas disponibles"
-      )
-    );
+    refs.mobileBtnText = el("span", null, "");
+    startMobileBtn.appendChild(refs.mobileBtnText);
     startMobileBtn.addEventListener("click", startConfiguredSession);
+    refs.mobileBtn = startMobileBtn;
     mobileCta.appendChild(startMobileBtn);
     root.appendChild(mobileCta);
+
+    configRefs = refs;
+    syncConfigView();
+    if (savedScrollTop > 0) {
+      scroll.scrollTop = savedScrollTop;
+    }
   }
 
   /* -------------------- Render: Study View -------------------- */
@@ -1878,6 +1932,8 @@
   /* -------------------- Render: Stats View -------------------- */
   function renderStatsView() {
     const root = views.stats;
+    const prevScrollEl = root.querySelector(".view-scroll");
+    const savedScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
     root.textContent = "";
 
     const stats = computeStats();
@@ -2115,6 +2171,9 @@
     container.appendChild(hardSection);
     scroll.appendChild(container);
     root.appendChild(scroll);
+    if (savedScrollTop > 0) {
+      scroll.scrollTop = savedScrollTop;
+    }
   }
 
   function renderCurrentView() {
