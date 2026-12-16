@@ -158,6 +158,7 @@
     upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
     trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
     graduationCap: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
   };
 
   function icon(name, extraClass) {
@@ -465,6 +466,9 @@
     statsUi: {
       backupFeedback: null,
     },
+    configUi: {
+      activeSection: "direction",
+    },
     modals: {
       about: false,
       reset: false,
@@ -556,6 +560,39 @@
     configRefs.mobileWarning.classList.toggle("hidden", matchingCount > 0);
     configRefs.mobileBtn.disabled = matchingCount === 0;
     configRefs.mobileBtnText.textContent = btnText;
+
+    /* Solo mode accordion state & live summaries */
+    const modeOpt = STUDY_MODE_OPTIONS.find((o) => o.value === cfg.studyMode);
+    const dirOpt = DIRECTION_OPTIONS.find((o) => o.value === cfg.direction);
+    const dirSummary = `${modeOpt ? modeOpt.label : "Estándar"} · ${dirOpt ? dirOpt.label : ""}`;
+
+    const sizeParts = [
+      cfg.cardCount === VOCAB.length ? `Todas (${cfg.cardCount})` : `${cfg.cardCount} tarjetas`,
+    ];
+    if (cfg.shuffleOrder) sizeParts.push("Aleatorio");
+    if (cfg.hardWordsOnly) sizeParts.push("Difíciles");
+    if (cfg.typingPractice) sizeParts.push("Escritura");
+    const sizeSummary = sizeParts.join(" · ");
+
+    const activeFilterCount =
+      cfg.selectedFrequencies.length + cfg.selectedTags.length + (cfg.hardWordsOnly ? 1 : 0);
+    const filterSummary =
+      activeFilterCount > 0
+        ? `${activeFilterCount} ${activeFilterCount === 1 ? "filtro" : "filtros"} · ${matchingItems.length} tarjetas`
+        : `Todo el léxico (${VOCAB.length})`;
+
+    const summaries = {
+      direction: dirSummary,
+      size: sizeSummary,
+      filters: filterSummary,
+    };
+
+    configRefs.accordions.forEach(({ key, panel, trigger, summaryEl }) => {
+      const isOpen = state.configUi.activeSection === key;
+      panel.classList.toggle("is-open", isOpen);
+      trigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      summaryEl.textContent = summaries[key] || "";
+    });
   }
 
   function updateConfig(patchOrFn) {
@@ -839,6 +876,7 @@
 
     const refs = {
       scrollEl: scroll,
+      accordions: [],
       modeBtns: [],
       dirCards: [],
       countBtns: [],
@@ -856,6 +894,34 @@
       mobileBtn: null,
       mobileBtnText: null,
     };
+
+    function createAccordionPanel(key, titleText) {
+      const panel = el("section", "card-panel accordion-panel");
+      const trigger = el("button", "accordion-trigger");
+      trigger.type = "button";
+
+      const titleWrap = el("div", "accordion-title-wrap");
+      titleWrap.appendChild(el("h2", "panel-title", titleText));
+      const summaryEl = el("div", "accordion-summary font-mono-tabular", "");
+      titleWrap.appendChild(summaryEl);
+
+      const chevron = icon("chevronDown", "accordion-chevron");
+      trigger.append(titleWrap, chevron);
+
+      const body = el("div", "accordion-body");
+      panel.append(trigger, body);
+
+      trigger.addEventListener("click", () => {
+        if (window.matchMedia && window.matchMedia("(min-width: 1024px)").matches) {
+          return;
+        }
+        state.configUi.activeSection = state.configUi.activeSection === key ? null : key;
+        syncConfigView();
+      });
+
+      refs.accordions.push({ key, panel, trigger, summaryEl });
+      return { panel, body };
+    }
 
     /* Hero */
     const hero = el("header", "hero-card");
@@ -915,9 +981,8 @@
     const rightCol = el("div", "config-col");
 
     /* Modo y dirección */
-    const dirPanel = el("section", "card-panel");
-    const dirHeader = el("div", "panel-header-row");
-    dirHeader.appendChild(el("h2", "panel-title", "Modo y dirección de estudio"));
+    const dirAcc = createAccordionPanel("direction", "Modo y dirección de estudio");
+    const dirSubbar = el("div", "accordion-subbar");
 
     const segGroup = el("div", "segmented-group");
     segGroup.setAttribute("role", "group");
@@ -931,8 +996,8 @@
       segGroup.appendChild(btn);
       refs.modeBtns.push({ value: opt.value, btn });
     });
-    dirHeader.appendChild(segGroup);
-    dirPanel.appendChild(dirHeader);
+    dirSubbar.appendChild(segGroup);
+    dirAcc.body.appendChild(dirSubbar);
 
     const dirGrid = el("div", "direction-grid");
     DIRECTION_OPTIONS.forEach((opt) => {
@@ -948,14 +1013,11 @@
       dirGrid.appendChild(btn);
       refs.dirCards.push({ value: opt.value, card: btn, checkIcon });
     });
-    dirPanel.appendChild(dirGrid);
-    leftCol.appendChild(dirPanel);
+    dirAcc.body.appendChild(dirGrid);
+    leftCol.appendChild(dirAcc.panel);
 
     /* Tamaño y reglas de sesión */
-    const sizePanel = el("section", "card-panel");
-    const sizeTitle = el("h2", "panel-title", "Tamaño y reglas de sesión");
-    sizeTitle.style.marginBottom = "14px";
-    sizePanel.appendChild(sizeTitle);
+    const sizeAcc = createAccordionPanel("size", "Tamaño y reglas de sesión");
 
     const countWrap = el("div", "chips-wrap");
     countOptions.forEach((count) => {
@@ -969,7 +1031,7 @@
       countWrap.appendChild(btn);
       refs.countBtns.push({ count, btn, checkIcon });
     });
-    sizePanel.appendChild(countWrap);
+    sizeAcc.body.appendChild(countWrap);
 
     const toggles = el("div", "toggles-list");
     const shuffleRow = buildSwitchRow({
@@ -1009,14 +1071,18 @@
     refs.typingInput = typingRow.querySelector("input");
 
     toggles.append(shuffleRow, hardRow, typingRow);
-    sizePanel.appendChild(toggles);
-    leftCol.appendChild(sizePanel);
+    sizeAcc.body.appendChild(toggles);
+    leftCol.appendChild(sizeAcc.panel);
 
     /* Filtros del léxico */
-    const filterPanel = el("section", "card-panel");
-    const filterHeader = el("div", "panel-header-row");
-    filterHeader.style.minHeight = "36px";
-    filterHeader.appendChild(el("h2", "panel-title", "Filtros del léxico"));
+    const filterAcc = createAccordionPanel("filters", "Filtros del léxico");
+    const filterSubbar = el("div", "accordion-subbar");
+    filterSubbar.style.minHeight = "36px";
+    filterSubbar.style.marginBottom = "8px";
+    const freqLabel = el("div", "filter-section-label", "Frecuencia (Linku / nimi.li)");
+    freqLabel.style.marginBottom = "0";
+    filterSubbar.appendChild(freqLabel);
+
     const clearBtn = el("button", "text-action-btn hidden");
     clearBtn.type = "button";
     clearBtn.appendChild(icon("filterX", "icon-xs"));
@@ -1028,12 +1094,11 @@
         hardWordsOnly: false,
       })
     );
-    filterHeader.appendChild(clearBtn);
+    filterSubbar.appendChild(clearBtn);
     refs.clearBtn = clearBtn;
-    filterPanel.appendChild(filterHeader);
 
     const freqBlock = el("div", "filter-block");
-    freqBlock.appendChild(el("div", "filter-section-label", "Frecuencia (Linku / nimi.li)"));
+    freqBlock.appendChild(filterSubbar);
     const freqWrap = el("div", "chips-wrap");
     FREQUENCY_ORDER.forEach((tier) => {
       const countInTier = VOCAB.filter((c) => c.frequency === tier).length;
@@ -1054,7 +1119,7 @@
       refs.freqBtns.push({ tier, btn });
     });
     freqBlock.appendChild(freqWrap);
-    filterPanel.appendChild(freqBlock);
+    filterAcc.body.appendChild(freqBlock);
 
     const tagBlock = el("div", "filter-block");
     tagBlock.appendChild(el("div", "filter-section-label", "Temática"));
@@ -1077,8 +1142,8 @@
       refs.tagBtns.push({ tag, btn });
     });
     tagBlock.appendChild(tagWrap);
-    filterPanel.appendChild(tagBlock);
-    rightCol.appendChild(filterPanel);
+    filterAcc.body.appendChild(tagBlock);
+    rightCol.appendChild(filterAcc.panel);
 
     /* Desktop CTA Card */
     const desktopCta = el("section", "card-panel card-panel-elevated desktop-cta-card");

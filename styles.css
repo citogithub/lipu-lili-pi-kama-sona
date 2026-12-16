@@ -449,6 +449,67 @@ input:focus-visible {
   color: var(--on-surface);
 }
 
+/* Solo Mode Accordion (Mobile < 1024px) */
+.accordion-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  border-radius: 12px;
+}
+
+.accordion-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.accordion-summary {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.accordion-chevron {
+  color: var(--on-surface-variant);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.accordion-panel.is-open .accordion-chevron {
+  transform: rotate(180deg);
+  color: var(--primary);
+}
+
+.accordion-body {
+  margin-top: 16px;
+}
+
+.accordion-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 1023px) {
+  .accordion-panel:not(.is-open) {
+    padding: 16px 20px;
+  }
+  .accordion-panel:not(.is-open) .accordion-body {
+    display: none;
+  }
+  .accordion-panel.is-open .accordion-summary {
+    display: none;
+  }
+}
+
 .segmented-group {
   display: inline-flex;
   border-radius: 12px;
@@ -2040,12 +2101,23 @@ kbd {
   .freq-mastery-grid {
     grid-template-columns: repeat(4, 1fr);
   }
+  .accordion-trigger {
+    cursor: default;
+  }
+  .accordion-summary,
+  .accordion-chevron {
+    display: none;
+  }
+  .accordion-body {
+    display: block !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .flashcard-inner,
   .sp-switch,
-  .sp-switch::after {
+  .sp-switch::after,
+  .accordion-chevron {
     transition: none !important;
   }
 }
