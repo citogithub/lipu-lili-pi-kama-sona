@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Sona Pona — Toki Pona &amp; Sitelen Pona</title>
+    <meta
+      name="description"
+      content="Aplicación web offline de tarjetas de memoria para aprender vocabulario Toki Pona y glifos Sitelen Pona con dificultad adaptativa, ejemplos y diccionario."
+    />
+    <meta property="og:title" content="Sona Pona — Toki Pona &amp; Sitelen Pona" />
+    <meta
+      property="og:description"
+      content="Aprende Toki Pona y Sitelen Pona con tarjetas interactivas, ejemplos reales y seguimiento de progreso."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="app-shell" class="app-shell">
+      <!-- Navegación lateral (escritorio) -->
+      <nav id="nav-rail" class="nav-rail" aria-label="Navegación principal">
+        <div class="nav-brand-glyph sitelen-glyph" title="Sona Pona" aria-hidden="true">󱥬</div>
+        <button type="button" class="nav-item active" data-route="session_config" aria-label="Sesión">
+          <span class="nav-pill">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="21" x2="14" y1="4" y2="4" />
+              <line x1="10" x2="3" y1="4" y2="4" />
+              <line x1="21" x2="12" y1="12" y2="12" />
+              <line x1="8" x2="3" y1="12" y2="12" />
+              <line x1="21" x2="16" y1="20" y2="20" />
+              <line x1="12" x2="3" y1="20" y2="20" />
+              <line x1="14" x2="14" y1="2" y2="6" />
+              <line x1="8" x2="8" y1="10" y2="14" />
+              <line x1="16" x2="16" y1="18" y2="22" />
+            </svg>
+          </span>
+          <span>Sesión</span>
+        </button>
+        <button type="button" class="nav-item" data-route="lexicon" aria-label="Léxico">
+          <span class="nav-pill">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+            </svg>
+          </span>
+          <span>Léxico</span>
+        </button>
+        <button type="button" class="nav-item" data-route="stats" aria-label="Estadísticas">
+          <span class="nav-pill">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 3v18h18" />
+              <path d="M18 17V9" />
+              <path d="M13 17V5" />
+              <path d="M8 17v-3" />
+            </svg>
+          </span>
+          <span>Estadísticas</span>
+        </button>
+      </nav>
+
+      <!-- Escenario principal -->
+      <main class="main-stage">
+        <section id="view-session-config" class="view active" aria-label="Configuración de sesión"></section>
+        <section id="view-study" class="view" aria-label="Sesión de estudio"></section>
+        <section id="view-lexicon" class="view" aria-label="Léxico Sitelen Pona"></section>
+        <section id="view-stats" class="view" aria-label="Estadísticas"></section>
+      </main>
+
+      <!-- Navegación inferior (móvil) -->
+      <nav id="nav-bottom" class="nav-bottom" aria-label="Navegación principal móvil">
+        <button type="button" class="nav-item active" data-route="session_config" aria-label="Sesión">
+          <span class="nav-pill">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="21" x2="14" y1="4" y2="4" />
+              <line x1="10" x2="3" y1="4" y2="4" />
+              <line x1="21" x2="12" y1="12" y2="12" />
+              <line x1="8" x2="3" y1="12" y2="12" />
+              <line x1="21" x2="16" y1="20" y2="20" />
+              <line x1="12" x2="3" y1="20" y2="20" />
+              <line x1="14" x2="14" y1="2" y2="6" />
+              <line x1="8" x2="8" y1="10" y2="14" />
+              <line x1="16" x2="16" y1="18" y2="22" />
+            </svg>
+          </span>
+          <span>Sesión</span>
+        </button>
+        <button type="button" class="nav-item" data-route="lexicon" aria-label="Léxico">
+          <span class="nav-pill">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+            </svg>
+          </span>
+          <span>Léxico</span>
+        </button>
+        <button type="button" class="nav-item" data-route="stats" aria-label="Estadísticas">
+          <span class="nav-pill">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 3v18h18" />
+              <path d="M18 17V9" />
+              <path d="M13 17V5" />
+              <path d="M8 17v-3" />
+            </svg>
+          </span>
+          <span>Estadísticas</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Modal Acerca de -->
+    <div id="about-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+      <div class="modal-card">
+        <div class="modal-top">
+          <div class="modal-brand-row">
+            <span class="sitelen-glyph modal-brand-glyph" aria-hidden="true">󱥡</span>
+            <div>
+              <h2 id="about-modal-title" class="modal-title">Acerca de Sona Pona</h2>
+              <p class="modal-sub font-mono-tabular">Aplicación 100 % Offline · LocalStorage</p>
+            </div>
+          </div>
+          <button type="button" id="about-close-icon" class="modal-close-btn" aria-label="Cerrar diálogo">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <p>
+            Aplicación de tarjetas de memoria para estudiar vocabulario de Toki Pona y glifos Sitelen Pona sin conexión ni registro, con índice de dificultad adaptativo, repaso inteligente y diccionario integrado.
+          </p>
+          <hr class="divider" />
+          <div>
+            <p class="filter-section-label font-mono-tabular">Atajos de teclado en estudio</p>
+            <div class="shortcuts-grid">
+              <div><kbd>Espacio</kbd> / <kbd>Enter</kbd> Voltear</div>
+              <div><kbd>1</kbd> / <kbd>←</kbd> Fallé</div>
+              <div><kbd>2</kbd> / <kbd>→</kbd> Acierto</div>
+              <div><kbd>H</kbd> Marcar difícil</div>
+              <div><kbd>V</kbd> Ver pista</div>
+            </div>
+          </div>
+          <p class="page-subtitle">
+            Tipografía Sitelen Pona: sitelen seli kiwen juniko · Clasificación léxica: Linku / nimi.li
+          </p>
+        </div>
+
+        <div class="modal-footer-actions">
+          <button type="button" id="about-close-btn" class="btn-text-primary">Cerrar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Detalle de Palabra (Léxico) -->
+    <div id="lexicon-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lexicon-detail-title">
+      <div id="lexicon-modal-card" class="modal-card modal-card-lg"></div>
+    </div>
+
+    <!-- Modal Confirmar Reinicio -->
+    <div id="reset-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+      <div class="modal-card">
+        <h2 id="reset-modal-title" class="modal-title">Reiniciar progreso</h2>
+        <p class="modal-body">
+          Se borrarán tus estadísticas, rachas y dificultad acumulada de forma local. El catálogo de palabras se mantendrá intacto.
+        </p>
+        <div class="modal-footer-actions">
+          <button type="button" id="reset-cancel-btn" class="btn-text-neutral">Cancelar</button>
+          <button type="button" id="reset-confirm-btn" class="btn-danger-solid">Reiniciar</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="vocab.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
