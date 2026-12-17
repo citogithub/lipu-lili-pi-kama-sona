@@ -82,7 +82,7 @@
   };
 
   const DifficultyCalculator = {
-    TIMEOUT_THRESHOLD_MS: 7000,
+    TIMEOUT_THRESHOLD_MS: 10000,
     DIFFICULT_THRESHOLD: 35,
 
     calculateDifficultyIndex(attempts, failureCount, timeoutCount, consecutiveCorrect, isManuallyHard) {
@@ -1052,7 +1052,7 @@
       title: "Repaso de palabras difíciles",
       sub:
         hardCount > 0
-          ? `${hardCount} palabras con fallos, >7s o marcadas`
+          ? `${hardCount} palabras con fallos, >${DifficultyCalculator.TIMEOUT_THRESHOLD_MS / 1000}s o marcadas`
           : "Aún no hay palabras difíciles registradas",
       checked: cfg.hardWordsOnly,
       onChange: (checked) => updateConfig({ hardWordsOnly: checked }),
@@ -1219,7 +1219,9 @@
     const timedOut = flipTimeoutOccurred || answerTimeoutOccurred;
 
     pill.classList.toggle("timed-out", timedOut);
-    label.textContent = timedOut ? "> 7s" : `${(elapsedMs / 1000).toFixed(1)}s`;
+    label.textContent = timedOut
+      ? `> ${DifficultyCalculator.TIMEOUT_THRESHOLD_MS / 1000}s`
+      : `${(elapsedMs / 1000).toFixed(1)}s`;
   }
 
   function renderStudyView() {
@@ -1252,7 +1254,9 @@
 
       const box2 = el("div", "summary-box");
       box2.appendChild(el("div", "summary-box-val", s.timeoutCount));
-      box2.appendChild(el("div", "summary-box-lbl", "Timeouts >7s"));
+      box2.appendChild(
+        el("div", "summary-box-lbl", `Timeouts >${DifficultyCalculator.TIMEOUT_THRESHOLD_MS / 1000}s`)
+      );
       grid.append(box1, box2);
       card.appendChild(grid);
 
@@ -1661,7 +1665,7 @@
       const inMeanings = card.meanings.some((m) => normalizeText(m).includes(q));
       const inTags = card.tags.some((t) => normalizeText(t).includes(q));
       return inWord || inMeanings || inTags;
-    });
+    }).sort((a, b) => a.card.word.localeCompare(b.card.word, "es", { sensitivity: "base" }));
   }
 
   function renderLexiconResultsOnly() {
@@ -2102,7 +2106,13 @@
     kpi2.appendChild(icon("checkCircle", "primary-tint"));
     kpi2.appendChild(el("div", "kpi-value", `${stats.accuracyPercent}%`));
     kpi2.appendChild(el("div", "kpi-label", "Acierto global"));
-    kpi2.appendChild(el("div", "kpi-sub font-mono-tabular", `${stats.totalTimeouts} timeouts (>7s)`));
+    kpi2.appendChild(
+      el(
+        "div",
+        "kpi-sub font-mono-tabular",
+        `${stats.totalTimeouts} timeouts (>${DifficultyCalculator.TIMEOUT_THRESHOLD_MS / 1000}s)`
+      )
+    );
 
     kpiPair.append(kpi1, kpi2);
 
@@ -2174,7 +2184,7 @@
         el(
           "p",
           "empty-state-desc",
-          "Cuando falles una tarjeta, tardes más de 7s o la marques manualmente como difícil, aparecerá aquí ordenada por índice de dificultad."
+          `Cuando falles una tarjeta, tardes más de ${DifficultyCalculator.TIMEOUT_THRESHOLD_MS / 1000}s o la marques manualmente como difícil, aparecerá aquí ordenada por índice de dificultad.`
         )
       );
       hardSection.appendChild(empty);

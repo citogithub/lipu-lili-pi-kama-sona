@@ -3,7 +3,7 @@
 
   const RAW_VOCAB = [
     { id: "a", word: "a", frequency: "core", tags: ["gramática", "emoción"], meanings: ["¡ah!", "¡oh!", "énfasis", "emoción"], glyphText: "󱤀" },
-    { id: "akesi", word: "akesi", frequency: "core", tags: ["naturaleza", "animal"], meanings: ["reptil", "anfibio", "lagarto", "animal escamoso"], glyphText: "󱤁" },
+    { id: "akesi", word: "akesi", frequency: "core", tags: ["animal", "naturaleza"], meanings: ["reptil", "anfibio", "lagarto", "animal escamoso"], glyphText: "󱤁" },
     { id: "ala", word: "ala", frequency: "core", tags: ["gramática", "cualidad"], meanings: ["no", "ninguno", "cero", "nada"], glyphText: "󱤂" },
     { id: "alasa", word: "alasa", frequency: "core", tags: ["acción"], meanings: ["cazar", "buscar", "recolectar", "intentar"], glyphText: "󱤃" },
     { id: "ale", word: "ale", frequency: "core", tags: ["cualidad", "número"], meanings: ["todo", "todos", "abundante", "universo", "100"], glyphText: "󱤄" },
